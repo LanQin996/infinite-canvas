@@ -55,6 +55,8 @@ export const nodeMetadataSchema = z.object({
     quality: z.string().optional(),
     background: z.string().optional(),
     imageOutputFormat: z.enum(["png", "gif"]).optional(),
+    gifFrameCount: z.string().optional(),
+    gifFrameDurationMs: z.string().optional(),
     count: z.number().optional(),
     textCount: z.number().optional(),
     texts: z.array(nodeTextSchema).optional(),

@@ -63,6 +63,35 @@ export type ModelTextEvent = { type: "text"; text: string };
 
 export type ImageOutputFormat = "png" | "gif";
 
+export const imageGifFrameFields = [
+    { key: "gifFrameCount", option: "frameCount", label: "帧数", min: 2, max: 16 },
+    { key: "gifFrameDurationMs", option: "frameDurationMs", label: "每帧时长（毫秒）", min: 20, max: 2000 },
+] as const;
+
+type ImageGifFrameField = (typeof imageGifFrameFields)[number];
+export type ImageGifFrameSettings = Partial<Record<ImageGifFrameField["key"], string>>;
+type ImageGifFrameOptions = Partial<Record<ImageGifFrameField["option"], number>>;
+
+export function imageGifFrameIssue(field: ImageGifFrameField, value: string | undefined) {
+    const text = value?.trim();
+    if (!text) return;
+    const number = Number(text);
+    if (!/^\d+$/.test(text) || number < field.min || number > field.max) {
+        return `${field.label}须为 ${field.min}–${field.max} 的整数，或留空使用渠道默认值。`;
+    }
+}
+
+export function parseImageGifFrames(settings: ImageGifFrameSettings): { options: ImageGifFrameOptions; issue?: undefined } | { issue: string; options?: undefined } {
+    const options: ImageGifFrameOptions = {};
+    for (const field of imageGifFrameFields) {
+        const value = settings[field.key];
+        const issue = imageGifFrameIssue(field, value);
+        if (issue) return { issue };
+        if (value?.trim()) options[field.option] = Number(value);
+    }
+    return { options };
+}
+
 export function supportsImageGif(model: string, scriptId: string) {
     return scriptId === "openai-image" && /(?:^|\/)gpt-image-2\.6-(?:flare|sunburst)$/i.test(model);
 }
@@ -71,7 +100,7 @@ export type ImageModelRequest = {
     call: ModelCall;
     prompt: string;
     images: ModelMediaInput[];
-    options: { size?: string; ratio?: string; resolution?: string; quality?: string; count: number; background?: string; outputFormat?: ImageOutputFormat };
+    options: ImageGifFrameOptions & { size?: string; ratio?: string; resolution?: string; quality?: string; count: number; background?: string; outputFormat?: ImageOutputFormat };
 };
 
 export type TextModelRequest = { call: ModelCall; messages: AiTextMessage[] };

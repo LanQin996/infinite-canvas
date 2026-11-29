@@ -1,5 +1,6 @@
 import { generationLevelLabels } from "@workbench/constant/labels";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { imageGifFrameFields, imageGifFrameIssue, type ImageGifFrameSettings } from "@infinite-canvas/shared/model-execution";
 import { Switch } from "@infinite-canvas/plugin-sdk/ui/switch";
 
 import { type CanvasTheme } from "@workbench/lib/canvas-theme";
@@ -23,7 +24,7 @@ export const imageScaleOptions = mediaScaleOptions.map((value) => ({ value, labe
 
 type ImageSettingsPanelProps = {
     config: AiConfig;
-    onConfigChange: (key: "quality" | "size" | "count" | "background" | "imageOutputFormat", value: string) => void;
+    onConfigChange: (key: "quality" | "size" | "count" | "background" | "imageOutputFormat" | keyof ImageGifFrameSettings, value: string) => void;
     theme: CanvasTheme;
     showTitle?: boolean;
     className?: string;
@@ -33,6 +34,7 @@ type ImageSettingsPanelProps = {
 
 export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = true, fixedRatio, className = "w-[320px] space-y-4 rounded-2xl px-1 py-0.5" }: ImageSettingsPanelProps) {
     const [snapDimensionToStep, setSnapDimensionToStep] = useState(true);
+    const gifFieldsId = useId();
     const quality = config.quality || "auto";
     const count = Math.max(1, Math.floor(Math.abs(Number(config.count)) || 1));
     const activeSize = config.size || "auto";
@@ -78,6 +80,27 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                     <OptionPill selected={!gif} theme={theme} onClick={() => onConfigChange("imageOutputFormat", "png")}>PNG 静态图</OptionPill>
                     <OptionPill selected={gif} theme={theme} onClick={() => onConfigChange("imageOutputFormat", "gif")}>GIF 动图</OptionPill>
                 </div>
+                {gif ? <div className="grid gap-2.5 @min-[16rem]:grid-cols-2">
+                    {imageGifFrameFields.map((field) => {
+                        const error = imageGifFrameIssue(field, config[field.key]);
+                        const errorId = `${gifFieldsId}-${field.key}`;
+                        return <label key={field.key} className="grid content-start gap-1.5 text-xs" style={{ color: theme.node.muted }}>
+                            {field.label}
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                value={config[field.key] ?? ""}
+                                placeholder="渠道默认"
+                                aria-invalid={Boolean(error)}
+                                aria-describedby={error ? errorId : undefined}
+                                className="h-9 w-full rounded-xl border px-2.5 text-sm"
+                                style={{ background: theme.node.fill, color: theme.node.text, borderColor: error ? "var(--destructive)" : theme.node.stroke }}
+                                onChange={(event) => onConfigChange(field.key, event.target.value)}
+                            />
+                            {error ? <span id={errorId} className="text-destructive">{error}</span> : null}
+                        </label>;
+                    })}
+                </div> : null}
             </div> : null}
             <div className="space-y-2.5">
                 <SettingTitle color={theme.node.muted}>质量</SettingTitle>

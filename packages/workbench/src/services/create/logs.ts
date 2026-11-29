@@ -6,7 +6,7 @@ import { normalizeAudioFormatValue, normalizeAudioSpeedValue, normalizeAudioVoic
 export type CreateKind = "image" | "video" | "audio";
 export type CreateMode = CreateKind | "agent";
 
-export type ImageLogConfig = Pick<AiConfig, "model" | "imageModel" | "quality" | "size" | "count" | "imageOutputFormat">;
+export type ImageLogConfig = Pick<AiConfig, "model" | "imageModel" | "quality" | "size" | "count" | "imageOutputFormat" | "gifFrameCount" | "gifFrameDurationMs">;
 export type VideoLogConfig = Pick<AiConfig, "model" | "videoModel" | "size" | "vquality" | "videoSeconds" | "videoGenerateAudio" | "videoWatermark" | "videoMode">;
 export type AudioLogConfig = Pick<AiConfig, "model" | "audioModel" | "audioVoice" | "audioFormat" | "audioSpeed">;
 
@@ -125,7 +125,11 @@ export function buildImageLog(prompt: string, model: string, config: AiConfig, r
         createdAt: Date.now(), title: prompt.slice(0, 18) || "未命名", prompt,
         time: new Date().toLocaleString("zh-CN", { hour12: false }),
         model,
-        config: { model: config.model, imageModel: config.imageModel, quality: config.quality, size: config.size, count: config.count, imageOutputFormat: gif ? "gif" : "png" },
+        config: {
+            model: config.model, imageModel: config.imageModel, quality: config.quality, size: config.size, count: config.count,
+            imageOutputFormat: gif ? "gif" : "png",
+            ...(gif ? { gifFrameCount: config.gifFrameCount, gifFrameDurationMs: config.gifFrameDurationMs } : {}),
+        },
         references,
         durationMs: 0, successCount: 0, failCount: 0, imageCount: count,
         size: config.size, quality: config.quality, status: "pending",

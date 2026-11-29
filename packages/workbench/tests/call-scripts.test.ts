@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { lexer, walkTokens } from "marked";
 import { builtinCallScripts } from "@infinite-canvas/model-runtime/call-scripts/builtin";
 import { normalizePluginImages } from "@infinite-canvas/model-runtime/script";
-import { supportsImageGif } from "@infinite-canvas/shared/model-execution";
+import { parseImageGifFrames, supportsImageGif } from "@infinite-canvas/shared/model-execution";
 import type { CallScript } from "@infinite-canvas/shared/models";
 
 // 只运行真实脚本 main；网络、流事件与素材转换使用固定样例，不需要账号。
@@ -33,6 +33,19 @@ test("仅兼容的 Images 模型开放 GIF，Base64 GIF 保留 MIME 和原始字
     assert.equal(blob.type, "image/gif");
     assert.deepEqual(Buffer.from(await blob.arrayBuffer()), Buffer.from(gifBase64, "base64"));
     assert.equal(png, imageData);
+});
+
+test("GIF 帧参数留空时省略，整数须在已确认的范围内", () => {
+    assert.deepEqual(parseImageGifFrames({ gifFrameCount: "", gifFrameDurationMs: "  " }), { options: {} });
+    assert.deepEqual(parseImageGifFrames({ gifFrameCount: "2", gifFrameDurationMs: "20" }), { options: { frameCount: 2, frameDurationMs: 20 } });
+    assert.deepEqual(parseImageGifFrames({ gifFrameCount: "16", gifFrameDurationMs: "2000" }), { options: { frameCount: 16, frameDurationMs: 2000 } });
+    assert.deepEqual(parseImageGifFrames({ gifFrameDurationMs: "205" }), { options: { frameDurationMs: 205 } });
+    for (const gifFrameCount of ["1", "17", "4.5", "1e1"]) {
+        assert.match(parseImageGifFrames({ gifFrameCount }).issue ?? "", /帧数.*2–16/);
+    }
+    for (const gifFrameDurationMs of ["19", "2001", "0", "快"]) {
+        assert.match(parseImageGifFrames({ gifFrameDurationMs }).issue ?? "", /时长.*20–2000/);
+    }
 });
 
 const messages = [
@@ -218,7 +231,7 @@ const fixtures: Fixture[] = [
         id: "openai-image",
         cases: [{
             name: "文生图字段与 Base64 结果",
-            input: { model: "gpt-image-1" },
+            input: { model: "gpt-image-1", options: { frameCount: 9, frameDurationMs: 200 } },
             steps: [{
                 method: "post", url: root + "/v1/images/generations", headers: bearer,
                 data: {
@@ -262,8 +275,8 @@ const fixtures: Fixture[] = [
                 { b64_json: "AA==" },
             ],
         }, {
-            name: "Flare 支持小尺寸 GIF 文生图并省略透明背景",
-            input: { model: "gpt-image-2.6-flare", options: { outputFormat: "gif", size: "512x512" } },
+            name: "Flare GIF 文生图发送帧参数并省略透明背景",
+            input: { model: "gpt-image-2.6-flare", options: { outputFormat: "gif", size: "512x512", frameCount: 12, frameDurationMs: 150 } },
             steps: [{
                 method: "post", url: root + "/v1/images/generations", headers: bearer,
                 data: {
@@ -271,6 +284,8 @@ const fixtures: Fixture[] = [
                     prompt: "测试提示词",
                     n: 1,
                     output_format: "gif",
+                    frame_count: 12,
+                    frame_duration_ms: 150,
                     size: "512x512",
                     quality: "high",
                 },
@@ -278,8 +293,8 @@ const fixtures: Fixture[] = [
             }],
             result: [{ b64_json: gifBase64 }],
         }, {
-            name: "Sunburst 使用静态参考图请求 GIF，并采用渠道自动尺寸",
-            input: { model: "gpt-image-2.6-sunburst", images: [imageUrl], options: { outputFormat: "gif", size: undefined } },
+            name: "Sunburst GIF 参考图表单发送帧时长，省略未填的帧数和尺寸",
+            input: { model: "gpt-image-2.6-sunburst", images: [imageUrl], options: { outputFormat: "gif", size: undefined, frameDurationMs: 180 } },
             steps: [{
                 method: "post", url: root + "/v1/images/edits", headers: bearer,
                 data: [
@@ -287,6 +302,7 @@ const fixtures: Fixture[] = [
                     ["prompt", "测试提示词"],
                     ["n", "1"],
                     ["output_format", "gif"],
+                    ["frame_duration_ms", "180"],
                     ["quality", "high"],
                     ["image", { name: "ref.png", type: "image/png", text: "image" }],
                 ],

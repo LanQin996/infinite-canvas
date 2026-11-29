@@ -4,7 +4,8 @@ import { channelWrites, resolveModelRequestConfig, type AiConfig } from "@workbe
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { models } from "./models/runtime";
 import type { ModelRequestOptions } from "./models/types";
-import { supportsImageGif, type AiTextMessage } from "@infinite-canvas/shared/model-execution";
+import { parseImageGifFrames, supportsImageGif, type AiTextMessage } from "@infinite-canvas/shared/model-execution";
+import { ModelExecutionError } from "@infinite-canvas/shared/model-http";
 import { buildImageReferencePromptText } from "@workbench/lib/image-reference-prompt";
 import { imageSizePresets } from "@workbench/lib/media-size";
 import type { ReferenceImage } from "@workbench/types/image";
@@ -67,6 +68,8 @@ export async function requestGeneration(config: AiConfig, prompt: string, option
     await Promise.all([callScriptsReady, channelWrites.flush()]);
     const requestConfig = resolveModelRequestConfig(config, config.model || config.imageModel);
     const gif = config.imageOutputFormat === "gif" && supportsImageGif(requestConfig.model, requestConfig.scriptId);
+    const frames = gif ? parseImageGifFrames(config) : undefined;
+    if (frames?.issue) throw new ModelExecutionError("MODEL_INVALID_GIF_PARAMETERS", frames.issue);
     const dimensions = parseImageDimensions(config.size);
     const ratio = dimensions ? `${dimensions.width}:${dimensions.height}` : config.size === "auto" ? undefined : config.size;
     const resolution = dimensions ? Object.keys(imageSizePresets).find((scale) => Object.values(imageSizePresets[scale]).includes(config.size))?.toUpperCase() : undefined;
@@ -81,7 +84,7 @@ export async function requestGeneration(config: AiConfig, prompt: string, option
             quality: config.quality,
             count: Math.max(1, Math.min(15, Math.floor(Math.abs(Number(config.count)) || 1))),
             background: gif ? undefined : config.background,
-            ...(gif ? { outputFormat: "gif" as const } : {}),
+            ...(gif ? { outputFormat: "gif" as const, ...frames?.options } : {}),
         },
     }, options);
     return result.map((dataUrl) => ({ id: nanoid(), dataUrl }));

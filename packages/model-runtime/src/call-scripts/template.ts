@@ -9,6 +9,8 @@ const optionDocs: Record<ModelCapability, string[]> = {
         "@param {number} params.options.count 生成图片数量",
         "@param {string|undefined} params.options.background transparent 表示透明背景",
         "@param {'png'|'gif'|undefined} params.options.outputFormat 出图格式，GIF 仅在对应模型与调用方式下传入",
+        "@param {number|undefined} params.options.frameCount GIF 帧数，未设置时由渠道决定",
+        "@param {number|undefined} params.options.frameDurationMs GIF 每帧时长（毫秒），未设置时由渠道决定",
     ],
     video: [
         "@param {string} params.options.mode frames 首尾帧；reference 多素材参考",

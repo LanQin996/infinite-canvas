@@ -379,7 +379,12 @@ export default function CreatePage() {
         setType(log.kind);
         setPrompt(log.prompt);
         if (log.kind === "image") {
-            const overrides = log.config.imageOutputFormat === "gif" ? { imageModel: log.model, imageOutputFormat: "gif" as const } : undefined;
+            const overrides = log.config.imageOutputFormat === "gif" ? {
+                imageModel: log.model,
+                imageOutputFormat: "gif" as const,
+                gifFrameCount: log.config.gifFrameCount,
+                gifFrameDurationMs: log.config.gifFrameDurationMs,
+            } : undefined;
             await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references, overrides });
         } else if (log.kind === "video") await generation.generateVideo({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
         else await generation.generateAudio({ prompt: log.prompt, sessionId: activeSessionId, references: [] });

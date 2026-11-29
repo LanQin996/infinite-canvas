@@ -57,6 +57,8 @@ export function buildImageGenerationMetadata(type: CanvasImageGenerationType, co
         quality: config.quality,
         ...(config.background ? { background: config.background } : {}),
         imageOutputFormat: config.imageOutputFormat,
+        gifFrameCount: config.gifFrameCount,
+        gifFrameDurationMs: config.gifFrameDurationMs,
         count,
         references: canvasMediaReferences("image", references),
     };

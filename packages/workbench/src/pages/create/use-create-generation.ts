@@ -11,7 +11,7 @@ import type { VideoGenerationResult, VideoGenerationTask } from "@workbench/serv
 import { storage } from "@workbench/services/storage/runtime";
 import { hasUnverifiedVideoTask, submittingRecords, updateGenerationRecord } from "@workbench/services/generation-records";
 import { registerMediaAsset } from "@workbench/stores/use-asset-store";
-import { boolConfig, channelWrites, getModelConfigIssue, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
+import { boolConfig, channelWrites, getConfiguredImageGifIssue, getModelConfigIssue, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
 import { clampVideoSeconds } from "@workbench/lib/media-size";
 import { normalizeVideoResolutionValue, normalizeVideoSizeValue } from "@workbench/components/video-settings-panel";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
@@ -168,6 +168,11 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         const model = activeConfig.imageModel || activeConfig.model;
         if (getModelConfigIssue(activeConfig, model)) {
             openConfigDialog(true, "builtin:channels", model);
+            return;
+        }
+        const gifIssue = getConfiguredImageGifIssue(activeConfig, model);
+        if (gifIssue) {
+            toast.error(gifIssue, workbenchMessageOptions.error);
             return;
         }
         const count = Math.max(1, Math.min(10, Number(activeConfig.count) || 1));

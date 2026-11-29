@@ -24,7 +24,7 @@ import { requestEdit, requestGeneration, requestImageQuestion } from "@workbench
 import { requestAudioGeneration } from "@workbench/services/api/audio";
 import { createVideoGenerationTask, isVideoTaskFailed, resolveGeneratedVideo, videoChannelFingerprint, waitForVideoGenerationTask } from "@workbench/services/api/video";
 import type { UploadedFile } from "@workbench/services/file-storage";
-import { supportsConfiguredImageGif, useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
+import { getConfiguredImageGifIssue, supportsConfiguredImageGif, useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { getDataUrlByteSize } from "@workbench/lib/image-utils";
 import { fitNodeSize } from "@workbench/lib/canvas/canvas-node-size";
@@ -354,14 +354,18 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
             const definition = getNodeDefinition(sourceNode.type);
             if ((definition?.useBuiltinPanel && definition.useBuiltinPanel.mode !== mode) || sourceNode.type === CanvasNodeType.Group) throw new PluginError("PLUGIN_OPERATION_FAILED");
             const generationConfig = buildGenerationConfig(effectiveConfig, sourceNode, mode);
+            const builtinPanel = definition?.useBuiltinPanel;
             if (!isAiConfigReady(generationConfig, generationConfig.model)) {
                 openConfigDialog(true, "builtin:channels", generationConfig.model);
                 throw new ModelExecutionError("MODEL_CONFIG_MISSING");
             }
+            if (mode === "image" && !builtinPanel?.imageAspectRatio) {
+                const gifIssue = getConfiguredImageGifIssue(generationConfig);
+                if (gifIssue) throw new ModelExecutionError("MODEL_INVALID_GIF_PARAMETERS", gifIssue);
+            }
 
             // useBuiltinPanel.writeBackToSelf reuses built-in generation while writing the result back to the plugin node.
             // Image mode currently supports display-only nodes such as panoramas, with a useBuiltinPanel.promptPrefix.
-            const builtinPanel = definition?.useBuiltinPanel;
             if (builtinPanel?.writeBackToSelf && builtinPanel.mode === "image") {
                 const panel = capturePanel(nodeId);
                 const scene = prompt;
@@ -674,12 +678,18 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                           size: savedImageMetadata.size || effectiveConfig.size,
                           background: savedImageMetadata.background ?? effectiveConfig.background,
                           imageOutputFormat: savedImageMetadata.imageOutputFormat ?? "png",
+                          gifFrameCount: savedImageMetadata.gifFrameCount,
+                          gifFrameDurationMs: savedImageMetadata.gifFrameDurationMs,
                           count: "1",
                       }
                     : { ...buildGenerationConfig(effectiveConfig, node, node.type === CanvasNodeType.Text ? "text" : node.type === CanvasNodeType.Video ? "video" : node.type === CanvasNodeType.Audio ? "audio" : "image"), count: "1" };
             if (!isAiConfigReady(generationConfig, generationConfig.model)) {
                 openConfigDialog(true, "builtin:channels", generationConfig.model);
                 throw new ModelExecutionError("MODEL_CONFIG_MISSING");
+            }
+            if (node.type === CanvasNodeType.Image) {
+                const gifIssue = getConfiguredImageGifIssue(generationConfig);
+                if (gifIssue) throw new ModelExecutionError("MODEL_INVALID_GIF_PARAMETERS", gifIssue);
             }
 
             const context = hasSavedImageMetadata ? null : buildNodeGenerationContext(node.id, nodesRef.current, connectionsRef.current, node.metadata?.composerContent ?? node.metadata?.prompt ?? "", commandContext.scope);
@@ -762,6 +772,8 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                               quality: generationConfig.quality,
                               ...(generationConfig.background ? { background: generationConfig.background } : {}),
                               imageOutputFormat: generationConfig.imageOutputFormat,
+                              gifFrameCount: generationConfig.gifFrameCount,
+                              gifFrameDurationMs: generationConfig.gifFrameDurationMs,
                               count: savedImageMetadata.count || 1,
                               references: savedImageMetadata.references,
                           }

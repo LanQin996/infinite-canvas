@@ -39,6 +39,14 @@ const fields = {
     n: count,
     output_format: outputFormat,
 };
+if (outputFormat === "gif") {
+    if (options.frameCount !== undefined) {
+        fields.frame_count = options.frameCount;
+    }
+    if (options.frameDurationMs !== undefined) {
+        fields.frame_duration_ms = options.frameDurationMs;
+    }
+}
 if (size) {
     fields.size = size;
 }
