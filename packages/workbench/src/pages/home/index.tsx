@@ -42,7 +42,7 @@ export default function HomePage() {
     const projects = useCanvasStore((state) => state.projects);
     const hydrated = useCanvasStore((state) => state.hydrated);
     const [mode, setMode] = useState<HomeMode>("create");
-    const [type, setType] = useState<CreateMode>("agent");
+    const [type, setType] = useState<CreateMode>("image");
     const [prompt, setPrompt] = useState("");
     const [preparing, setPreparing] = useState(false);
     const [promptDialogOpen, setPromptDialogOpen] = useState(false);

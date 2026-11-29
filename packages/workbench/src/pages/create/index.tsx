@@ -37,13 +37,13 @@ import { CreateEntry, type CreateEntryActions } from "./components/create-entry"
 import { CreateHistory } from "./components/create-history";
 
 const PRESET_PROMPTS = [
-    "画一张赛博朋克城市夜景海报，霓虹灯与雨后街道",
-    "设计一张极简风格的音乐节海报，大面积留白",
-    "生成一个 10 秒的产品展示短片，镜头缓慢推进",
-    "写一段温暖自然的中文旁白，介绍一杯手冲咖啡",
-    "为我的咖啡品牌设计一套视觉方案，先出 4 张方向图",
-    "规划一个三幕短片的故事大纲和分镜清单",
-];
+    ["image", "画一张赛博朋克城市夜景海报，霓虹灯与雨后街道"],
+    ["image", "设计一张极简风格的音乐节海报，大面积留白"],
+    ["video", "生成一个 10 秒的产品展示短片，镜头缓慢推进"],
+    ["audio", "写一段温暖自然的中文旁白，介绍一杯手冲咖啡"],
+    ["image", "为我的咖啡品牌设计一套视觉方案，先出 4 张方向图"],
+    ["agent", "规划一个三幕短片的故事大纲和分镜清单"],
+] as const;
 
 export default function CreatePage() {
     const effectiveConfig = useEffectiveConfig();
@@ -51,7 +51,7 @@ export default function CreatePage() {
     const openConfigDialog = useConfigStore((state) => state.openConfigDialog);
     const [logs, setLogs] = useState<CreateLog[]>([]);
     const [activeSessionId, setActiveSessionId] = useState<string>(() => createSessionId());
-    const [type, setType] = useState<CreateMode>("agent");
+    const [type, setType] = useState<CreateMode>("image");
     const [prompt, setPrompt] = useState("");
     const [loaded, setLoaded] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
@@ -395,6 +395,7 @@ export default function CreatePage() {
         preview?.close();
         const id = createSessionId();
         setActiveSessionId(id);
+        setType("image");
         setPrompt("");
         setReferences([]);
         setSearchParams({ session: id }, { replace: true });
@@ -489,7 +490,7 @@ export default function CreatePage() {
                     <Button type="button" variant="ghost" size="sm" className="absolute right-4 top-4 lg:hidden" onClick={() => setHistoryOpen(true)}><History data-icon="inline-start" />创作记录</Button>
                     <h2 className="text-balance text-center text-3xl font-semibold tracking-tight sm:text-[38px]">{greeting()}，今天想要创作什么？</h2>
                     <div className="mt-6 flex w-full max-w-[900px] flex-wrap items-center justify-center gap-2">
-                        {PRESET_PROMPTS.map((preset) => (
+                        {PRESET_PROMPTS.filter(([mode]) => type === "agent" || mode === type).map(([, preset]) => (
                             <button key={preset} type="button" title="点击填入输入框" aria-label={`填入提示词：${preset}`} onClick={() => setPrompt(preset)}
                                 className="rounded-full border border-border/70 bg-card px-4 py-2 text-sm text-muted-foreground shadow-sm transition-colors hover:border-foreground/20 hover:text-foreground">
                                 {preset}

@@ -20,7 +20,12 @@ import type { ReferenceImage } from "@workbench/types/image";
 import type { CreateMode } from "@workbench/services/create/logs";
 import { CreationPromptEditor } from "./create-prompt-editor";
 
-const createTypes = [["agent", "Agent 模式", "Agent"], ["image", "图片创作", "图片"], ["video", "视频创作", "视频"], ["audio", "音频创作", "音频"]] as const;
+const createTypes = [
+    ["image", "图片创作", "图片"],
+    ["agent", "Agent 模式", "Agent"],
+    ["video", "视频创作", "视频"],
+    ["audio", "音频创作", "音频"],
+] as const;
 
 type UpdateAiConfig = <K extends Exclude<keyof AiConfig, "channels">>(key: K, value: AiConfig[K]) => unknown;
 
