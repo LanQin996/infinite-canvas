@@ -65,7 +65,9 @@ export async function uploadImage(input: string | Blob, options?: ImageReadOptio
 export async function saveImageBlob(blob: Blob) {
     const storageKey = `image:${nanoid()}`;
     await storage.images.setItem(storageKey, blob);
-    await createImageThumbnail(blob).then((thumbnail) => thumbnail && storage.previews.setItem(storageKey, thumbnail)).catch((error) => console.error("[images] thumbnail", error));
+    if (blob.type !== "image/gif") {
+        await createImageThumbnail(blob).then((thumbnail) => thumbnail && storage.previews.setItem(storageKey, thumbnail)).catch((error) => console.error("[images] thumbnail", error));
+    }
     return storageKey;
 }
 
@@ -177,12 +179,13 @@ export async function loadImagePreview(storageKey?: string) {
     if (!storageKey) return undefined;
     const cached = previewUrls.get(storageKey);
     if (cached) return cached;
-    let preview = await storage.previews.getItem<Blob>(storageKey);
+    let preview = await storage.previews.getItem<Blob>(storageKey) ?? undefined;
     if (!preview) {
         const original = await storage.images.getItem<Blob>(storageKey);
-        preview = original && await createImageThumbnail(original).catch(() => undefined) || null;
+        if (!original) return undefined;
+        preview = original.type === "image/gif" ? original : await createImageThumbnail(original).catch(() => undefined);
         if (!preview) return undefined;
-        await storage.previews.setItem(storageKey, preview);
+        if (preview !== original) await storage.previews.setItem(storageKey, preview);
     }
     const url = previewUrls.get(storageKey) ?? URL.createObjectURL(preview);
     previewUrls.set(storageKey, url);

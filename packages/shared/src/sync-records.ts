@@ -130,7 +130,7 @@ const record = z.object({
 const config = z.object({ model: text, size: text });
 export const generationRecordSchemas = {
     image: record.extend({
-        config: config.extend({ imageModel: text, quality: text, count: text }),
+        config: config.extend({ imageModel: text, quality: text, count: text, imageOutputFormat: z.enum(["png", "gif"]).optional() }),
         successCount: number, failCount: number, imageCount: number, quality: text,
         images: z.array(result.extend({ dataUrl: text.optional() }).transform(portableMedia)),
     }),

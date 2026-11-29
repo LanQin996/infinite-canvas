@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lexer, walkTokens } from "marked";
 import { builtinCallScripts } from "@infinite-canvas/model-runtime/call-scripts/builtin";
+import { normalizePluginImages } from "@infinite-canvas/model-runtime/script";
+import { supportsImageGif } from "@infinite-canvas/shared/model-execution";
 import type { CallScript } from "@infinite-canvas/shared/models";
 
 // 只运行真实脚本 main；网络、流事件与素材转换使用固定样例，不需要账号。
@@ -12,6 +14,7 @@ const lastImageUrl = "https://cdn.example/last.png";
 const videoUrl = "https://cdn.example/result.mp4";
 const audioUrl = "https://cdn.example/audio.mp3";
 const imageData = "data:image/png;base64,AA==";
+const gifBase64 = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const videoData = "data:video/mp4;base64,AA==";
 const audioData = "data:audio/wav;base64,AA==";
 const imageBlob = new Blob(["image"], { type: "image/png" });
@@ -19,6 +22,19 @@ const videoBlob = new Blob(["video"], { type: "video/mp4" });
 const audioBlob = new Blob(["audio"], { type: "audio/mpeg" });
 const bearer = { Authorization: "Bearer test-key" };
 const google = { "x-goog-api-key": "test-key" };
+
+test("仅兼容的 Images 模型开放 GIF，Base64 GIF 保留 MIME 和原始字节", async () => {
+    assert.ok(supportsImageGif("gpt-image-2.6-flare", "openai-image"));
+    assert.ok(supportsImageGif("openai/gpt-image-2.6-sunburst", "openai-image"));
+    assert.equal(supportsImageGif("gpt-image-2.6-sunburst", "openai-responses-image"), false);
+    assert.equal(supportsImageGif("gpt-image-2", "openai-image"), false);
+    const [gif, png] = normalizePluginImages([{ b64_json: gifBase64 }, { b64_json: "AA==" }]);
+    const blob = await (await fetch(gif)).blob();
+    assert.equal(blob.type, "image/gif");
+    assert.deepEqual(Buffer.from(await blob.arrayBuffer()), Buffer.from(gifBase64, "base64"));
+    assert.equal(png, imageData);
+});
+
 const messages = [
     { role: "system", content: "请用中文回答" },
     { role: "user", content: "你好" },
@@ -245,6 +261,38 @@ const fixtures: Fixture[] = [
                 { url: lastImageUrl },
                 { b64_json: "AA==" },
             ],
+        }, {
+            name: "Flare 支持小尺寸 GIF 文生图并省略透明背景",
+            input: { model: "gpt-image-2.6-flare", options: { outputFormat: "gif", size: "512x512" } },
+            steps: [{
+                method: "post", url: root + "/v1/images/generations", headers: bearer,
+                data: {
+                    model: "gpt-image-2.6-flare",
+                    prompt: "测试提示词",
+                    n: 1,
+                    output_format: "gif",
+                    size: "512x512",
+                    quality: "high",
+                },
+                response: { data: [{ b64_json: gifBase64 }] },
+            }],
+            result: [{ b64_json: gifBase64 }],
+        }, {
+            name: "Sunburst 使用静态参考图请求 GIF，并采用渠道自动尺寸",
+            input: { model: "gpt-image-2.6-sunburst", images: [imageUrl], options: { outputFormat: "gif", size: undefined } },
+            steps: [{
+                method: "post", url: root + "/v1/images/edits", headers: bearer,
+                data: [
+                    ["model", "gpt-image-2.6-sunburst"],
+                    ["prompt", "测试提示词"],
+                    ["n", "1"],
+                    ["output_format", "gif"],
+                    ["quality", "high"],
+                    ["image", { name: "ref.png", type: "image/png", text: "image" }],
+                ],
+                response: { data: [{ b64_json: gifBase64 }] },
+            }],
+            result: [{ b64_json: gifBase64 }],
         }],
     },
     {

@@ -13,7 +13,7 @@ import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { listCallScripts } from "./use-call-script-store";
 import type { ModelChannel, ModelGroup, ChannelModel } from "@infinite-canvas/shared/channels";
 import type { CallScript, ModelCapability } from "@infinite-canvas/shared/models";
-import type { AgentModelSettings, ModelCall, ReasoningEffort } from "@infinite-canvas/shared/model-execution";
+import { supportsImageGif, type AgentModelSettings, type ImageOutputFormat, type ModelCall, type ReasoningEffort } from "@infinite-canvas/shared/model-execution";
 
 export type AiConfig = {
     agentSettings?: AgentModelSettings;
@@ -42,6 +42,7 @@ export type AiConfig = {
     quality: string;
     size: string;
     background: string;
+    imageOutputFormat?: ImageOutputFormat;
     count: string;
     canvasImageCount: string;
     proxyEnabled: boolean;
@@ -127,6 +128,11 @@ export function findGroupModel(config: AiConfig, value: string) {
 
 export function modelCapabilityOf(config: AiConfig, value: string): ModelCapability | undefined {
     return findGroupModel(config, value)?.model?.capability;
+}
+
+export function supportsConfiguredImageGif(config: AiConfig, value = config.model || config.imageModel) {
+    const model = findGroupModel(config, value)?.model;
+    return model?.capability === "image" && supportsImageGif(model.name, model.scriptId ?? defaultCallScriptId(model.name, "image"));
 }
 
 export function resolveModelForCapability(config: AiConfig, currentModel: string | undefined, capability: ModelCapability) {

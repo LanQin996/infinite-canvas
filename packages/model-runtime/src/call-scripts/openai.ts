@@ -12,10 +12,11 @@ export const openaiScripts: CallScript[] = [
         source: createCallScriptSource("image", String.raw`const { model, prompt, images, baseUrl, apiKey, options, utils } = params;
 // 图片生成与编辑；参考图存在时使用编辑请求。
 const { size, count } = options;
+const outputFormat = options.outputFormat === "gif" ? "gif" : "png";
 const quality = ["low", "medium", "high", "xhigh", "max"].includes(options.quality) ? options.quality : undefined;
-const background = options.background === "transparent" ? "transparent" : undefined;
-// 沿用此调用方式原有的尺寸约束，其他脚本自行决定支持的尺寸。
-if (size) {
+const background = outputFormat === "png" && options.background === "transparent" ? "transparent" : undefined;
+// 静态图沿用原有校验，GIF 尺寸与总像素预算由渠道校验。
+if (size && outputFormat === "png") {
     const [width, height] = size.split("x").map(Number);
     if (
         !Number.isInteger(width) ||
@@ -36,7 +37,7 @@ const fields = {
     model,
     prompt,
     n: count,
-    output_format: "png",
+    output_format: outputFormat,
 };
 if (size) {
     fields.size = size;

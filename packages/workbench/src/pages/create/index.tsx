@@ -238,9 +238,10 @@ export default function CreatePage() {
             // 先把卡片状态落盘，再启动续跑；续跑会以当前会话为快照，晚到的状态更新会被旧快照覆盖。
             patch((current) => ({ ...current, status: "done" }));
             if (!pageSignal.current.signal.aborted && (completed || failed)) {
-                const references = completed && image ? [{ id: image.id, name: "生成结果.png", type: image.mimeType, storageKey: image.storageKey, ...(image.storageKey ? {} : { dataUrl: image.dataUrl }) }] : item.references ?? [];
+                const referenceImage = completed && image && image.mimeType !== "image/gif" ? image : undefined;
+                const references = referenceImage ? [{ id: referenceImage.id, name: "生成结果.png", type: referenceImage.mimeType, storageKey: referenceImage.storageKey, ...(referenceImage.storageKey ? {} : { dataUrl: referenceImage.dataUrl }) }] : item.references ?? [];
                 const note = completed
-                    ? `用户已确认并完成了这次${label}生成，结果已写入创作记录${image ? "，生成结果已作为参考图带入" : ""}。请继续执行规划中的后续步骤；需要继续生成时直接创建新的待确认卡片。`
+                    ? `用户已确认并完成了这次${label}生成，结果已写入创作记录${referenceImage ? "，生成结果已作为参考图带入" : ""}。请继续执行规划中的后续步骤；需要继续生成时直接创建新的待确认卡片。`
                     : `用户确认了这次${label}生成，但生成失败了${failureMessage ? `：${failureMessage}` : ""}。请向用户说明原因并给出可执行的下一步（调整参数、更换模型或重试）；需要重试时重新创建待确认卡片，不要声称已经生成。`;
                 void agent.continueGeneration(agentThread.id, note, { references });
             }
@@ -323,7 +324,8 @@ export default function CreatePage() {
         try {
             const blob = await readImageBlob(image.storageKey, image.dataUrl, { signal });
             signal.throwIfAborted();
-            saveAs(blob, `image-${image.id.slice(0, 8)}.png`);
+            const extension = mime.getExtension(blob.type || image.mimeType) || "png";
+            saveAs(blob, `image-${image.id.slice(0, 8)}.${extension}`);
         } catch {
             if (!signal.aborted) toast.error("图片暂时无法下载，请重试。", workbenchMessageOptions.error);
         }
@@ -354,7 +356,8 @@ export default function CreatePage() {
     };
 
     const addReference = async (image: StoredOutputImage) => {
-        const accepted = await acceptReferences([{ id: nanoid(), name: "生成结果.png", type: image.mimeType || "image/png", dataUrl: image.dataUrl, storageKey: image.storageKey }], pageAbort(), "append");
+        const extension = mime.getExtension(image.mimeType) || "png";
+        const accepted = await acceptReferences([{ id: nanoid(), name: `生成结果.${extension}`, type: image.mimeType || "image/png", dataUrl: image.dataUrl, storageKey: image.storageKey }], pageAbort(), "append");
         if (accepted) toast.success("已加入参考图", workbenchMessageOptions.success);
     };
 
@@ -375,8 +378,10 @@ export default function CreatePage() {
         touched.current = true;
         setType(log.kind);
         setPrompt(log.prompt);
-        if (log.kind === "image") await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
-        else if (log.kind === "video") await generation.generateVideo({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
+        if (log.kind === "image") {
+            const overrides = log.config.imageOutputFormat === "gif" ? { imageModel: log.model, imageOutputFormat: "gif" as const } : undefined;
+            await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references, overrides });
+        } else if (log.kind === "video") await generation.generateVideo({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
         else await generation.generateAudio({ prompt: log.prompt, sessionId: activeSessionId, references: [] });
     };
 

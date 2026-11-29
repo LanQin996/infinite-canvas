@@ -53,7 +53,7 @@ export function createImageEditCommands(generation: ImageEditGeneration) {
         const mask = "maskDataUrl" in input ? input : undefined;
         const generate = mask ? mask.generate : true;
         const { node, resource } = source(nodeId, context);
-        const config = generate ? { ...buildGenerationConfig(generation.getConfig(), node, "image"), count: "1", ...(mask ? { size: node.metadata?.size || "auto" } : {}) } : undefined;
+        const config = generate ? { ...buildGenerationConfig(generation.getConfig(), node, "image"), imageOutputFormat: "png" as const, count: "1", ...(mask ? { size: node.metadata?.size || "auto" } : {}) } : undefined;
         if (config && !useConfigStore.getState().isAiConfigReady(config, config.model)) {
             const settings = useConfigStore.getState();
             settings.openConfigDialog(true, "builtin:channels", config.model);

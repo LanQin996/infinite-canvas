@@ -6,7 +6,7 @@ import { type CanvasTheme } from "@workbench/lib/canvas-theme";
 import { normalizeGenerationOptions, visibleOptions } from "@workbench/lib/generation-options";
 import { computeMediaSize, inferMediaRatio, inferMediaScale, mediaRatioOptions, mediaScaleOptions, parseAspectRatio, readMediaDimensions } from "@workbench/lib/media-size";
 import { ArrowLeftRight } from "lucide-react";
-import type { AiConfig } from "@workbench/stores/use-config-store";
+import { supportsConfiguredImageGif, type AiConfig } from "@workbench/stores/use-config-store";
 
 export const imageQualityOptions = [
     { value: "auto", label: "自动" },
@@ -23,7 +23,7 @@ export const imageScaleOptions = mediaScaleOptions.map((value) => ({ value, labe
 
 type ImageSettingsPanelProps = {
     config: AiConfig;
-    onConfigChange: (key: "quality" | "size" | "count" | "background", value: string) => void;
+    onConfigChange: (key: "quality" | "size" | "count" | "background" | "imageOutputFormat", value: string) => void;
     theme: CanvasTheme;
     showTitle?: boolean;
     className?: string;
@@ -36,6 +36,8 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
     const quality = config.quality || "auto";
     const count = Math.max(1, Math.floor(Math.abs(Number(config.count)) || 1));
     const activeSize = config.size || "auto";
+    const canGenerateGif = !fixedRatio && supportsConfiguredImageGif(config);
+    const gif = canGenerateGif && config.imageOutputFormat === "gif";
     const transparentBackground = config.background === "transparent";
     const selectedScale = inferMediaScale(activeSize);
     const selectedRatio = inferMediaRatio(activeSize);
@@ -70,6 +72,13 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
             }}
         >
             {showTitle ? <div className="text-lg font-semibold">图像设置</div> : null}
+            {canGenerateGif ? <div className="space-y-2.5">
+                <SettingTitle color={theme.node.muted}>输出格式</SettingTitle>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <OptionPill selected={!gif} theme={theme} onClick={() => onConfigChange("imageOutputFormat", "png")}>PNG 静态图</OptionPill>
+                    <OptionPill selected={gif} theme={theme} onClick={() => onConfigChange("imageOutputFormat", "gif")}>GIF 动图</OptionPill>
+                </div>
+            </div> : null}
             <div className="space-y-2.5">
                 <SettingTitle color={theme.node.muted}>质量</SettingTitle>
                 <div className="grid grid-cols-3 gap-2.5 @min-[22rem]:grid-cols-6">
@@ -126,7 +135,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                         ))}
                     </div>
                 </div>}
-            <div className="flex items-center gap-3">
+            {gif ? null : <div className="flex items-center gap-3">
                 <div className="shrink-0"><SettingTitle color={theme.node.muted}>透明背景</SettingTitle></div>
                 <span className="min-w-0 flex-1 text-xs @min-[22rem]:truncate" style={{ color: theme.node.muted, opacity: 0.75 }}>
                     开启后生成无背景的透明图像（仅部分模型可用）
@@ -134,7 +143,7 @@ export function ImageSettingsPanel({ config, onConfigChange, theme, showTitle = 
                 <span className="shrink-0" onMouseDown={(event) => event.stopPropagation()}>
                     <ParameterSwitch label="透明背景" checked={transparentBackground} onChange={(checked) => onConfigChange("background", checked ? "transparent" : "")} />
                 </span>
-            </div>
+            </div>}
             {fixedRatio ? null : <div className="space-y-2.5">
                     <SettingTitle color={theme.node.muted}>生成张数</SettingTitle>
                     <div className="grid grid-cols-4 gap-2.5 @min-[22rem]:grid-cols-6">
@@ -173,6 +182,7 @@ function OptionPill({ selected, theme, onClick, children }: { selected: boolean;
     return (
         <button
             type="button"
+            aria-pressed={selected}
             className="h-9 cursor-pointer whitespace-nowrap rounded-full border px-2 text-sm transition hover:opacity-80"
             style={{ background: "transparent", borderColor: selected ? theme.node.text : theme.node.stroke, color: theme.node.text }}
             onMouseDown={(event) => event.stopPropagation()}

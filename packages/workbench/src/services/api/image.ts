@@ -4,7 +4,7 @@ import { channelWrites, resolveModelRequestConfig, type AiConfig } from "@workbe
 import { callScriptsReady } from "@workbench/stores/use-call-script-store";
 import { models } from "./models/runtime";
 import type { ModelRequestOptions } from "./models/types";
-import type { AiTextMessage } from "@infinite-canvas/shared/model-execution";
+import { supportsImageGif, type AiTextMessage } from "@infinite-canvas/shared/model-execution";
 import { buildImageReferencePromptText } from "@workbench/lib/image-reference-prompt";
 import { imageSizePresets } from "@workbench/lib/media-size";
 import type { ReferenceImage } from "@workbench/types/image";
@@ -66,6 +66,7 @@ export async function requestEdit(config: AiConfig, prompt: string, references: 
 export async function requestGeneration(config: AiConfig, prompt: string, options?: ModelRequestOptions, references: ReferenceImage[] = []) {
     await Promise.all([callScriptsReady, channelWrites.flush()]);
     const requestConfig = resolveModelRequestConfig(config, config.model || config.imageModel);
+    const gif = config.imageOutputFormat === "gif" && supportsImageGif(requestConfig.model, requestConfig.scriptId);
     const dimensions = parseImageDimensions(config.size);
     const ratio = dimensions ? `${dimensions.width}:${dimensions.height}` : config.size === "auto" ? undefined : config.size;
     const resolution = dimensions ? Object.keys(imageSizePresets).find((scale) => Object.values(imageSizePresets[scale]).includes(config.size))?.toUpperCase() : undefined;
@@ -79,7 +80,8 @@ export async function requestGeneration(config: AiConfig, prompt: string, option
             resolution,
             quality: config.quality,
             count: Math.max(1, Math.min(15, Math.floor(Math.abs(Number(config.count)) || 1))),
-            background: config.background,
+            background: gif ? undefined : config.background,
+            ...(gif ? { outputFormat: "gif" as const } : {}),
         },
     }, options);
     return result.map((dataUrl) => ({ id: nanoid(), dataUrl }));

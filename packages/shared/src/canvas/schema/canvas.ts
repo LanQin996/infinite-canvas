@@ -54,6 +54,7 @@ export const nodeMetadataSchema = z.object({
     size: z.string().optional(),
     quality: z.string().optional(),
     background: z.string().optional(),
+    imageOutputFormat: z.enum(["png", "gif"]).optional(),
     count: z.number().optional(),
     textCount: z.number().optional(),
     texts: z.array(nodeTextSchema).optional(),

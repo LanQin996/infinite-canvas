@@ -203,6 +203,7 @@ function entrySummary(log: CreateLog) {
     ].filter(Boolean);
     if (log.kind === "image") return [
         modelOptionName(log.config.imageModel || log.model),
+        log.config.imageOutputFormat === "gif" ? "GIF" : "",
         imageQualityLabel(log.config.quality),
         imageSizeLabel(log.config.size),
         `${log.imageCount} 张`,

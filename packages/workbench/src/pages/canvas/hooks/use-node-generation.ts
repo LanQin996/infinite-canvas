@@ -24,7 +24,7 @@ import { requestEdit, requestGeneration, requestImageQuestion } from "@workbench
 import { requestAudioGeneration } from "@workbench/services/api/audio";
 import { createVideoGenerationTask, isVideoTaskFailed, resolveGeneratedVideo, videoChannelFingerprint, waitForVideoGenerationTask } from "@workbench/services/api/video";
 import type { UploadedFile } from "@workbench/services/file-storage";
-import { useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
+import { supportsConfiguredImageGif, useConfigStore, useEffectiveConfig, type AiConfig } from "@workbench/stores/use-config-store";
 import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { getDataUrlByteSize } from "@workbench/lib/image-utils";
 import { fitNodeSize } from "@workbench/lib/canvas/canvas-node-size";
@@ -369,7 +369,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                 const fullPrompt = (builtinPanel.promptPrefix || "") + scene;
                 const fixedRatio = builtinPanel.imageAspectRatio;
                 const scale = inferMediaScale(generationConfig.size);
-                const imageConfig = fixedRatio ? { ...generationConfig, size: computeMediaSize(scale === "auto" ? "2k" : scale, fixedRatio) } : generationConfig;
+                const imageConfig = fixedRatio ? { ...generationConfig, imageOutputFormat: "png" as const, size: computeMediaSize(scale === "auto" ? "2k" : scale, fixedRatio) } : generationConfig;
                 const context = buildNodeGenerationContext(nodeId, nodesRef.current, connectionsRef.current, fullPrompt, commandContext.scope);
                 setRunningNodeId(nodeId);
                 const controller = startGenerationRequest(nodeId, nodeId, nodeId, new AbortController(), AbortSignal.any([commandContext.signal, context.signal]));
@@ -431,7 +431,9 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                 if (!effectivePrompt && (mode === "audio" || mode === "text" && !generationContext.referenceImages.length)) throw new PluginError("PLUGIN_OPERATION_FAILED");
                 if (mode === "image") {
                     const count = getGenerationCount(generationConfig.count);
-                    const sourceReference = sourceResource?.kind === "image" && (sourceResource.storageKey || sourceResource.url)
+                    // 再次生成 GIF 时，保留显式参考图，避免把结果动图当成静态输入。
+                    const gifSource = sourceNode.metadata?.mimeType === "image/gif" && generationConfig.imageOutputFormat === "gif" && supportsConfiguredImageGif(generationConfig);
+                    const sourceReference = !gifSource && sourceResource?.kind === "image" && (sourceResource.storageKey || sourceResource.url)
                         ? [{ id: sourceNode.id, name: `${sourceNode.title || sourceNode.id}.png`, type: sourceNode.metadata?.mimeType || "image/png", dataUrl: sourceResource.url, storageKey: sourceResource.storageKey }] : [];
                     const referenceImages = [...new Map([...sourceReference, ...generationContext.referenceImages].map((image) => [image.id, image])).values()];
                     const generationType = referenceImages.length ? ("edit" as const) : ("generation" as const);
@@ -671,6 +673,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                           quality: savedImageMetadata.quality || effectiveConfig.quality,
                           size: savedImageMetadata.size || effectiveConfig.size,
                           background: savedImageMetadata.background ?? effectiveConfig.background,
+                          imageOutputFormat: savedImageMetadata.imageOutputFormat ?? "png",
                           count: "1",
                       }
                     : { ...buildGenerationConfig(effectiveConfig, node, node.type === CanvasNodeType.Text ? "text" : node.type === CanvasNodeType.Video ? "video" : node.type === CanvasNodeType.Audio ? "audio" : "image"), count: "1" };
@@ -758,6 +761,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                               size: generationConfig.size,
                               quality: generationConfig.quality,
                               ...(generationConfig.background ? { background: generationConfig.background } : {}),
+                              imageOutputFormat: generationConfig.imageOutputFormat,
                               count: savedImageMetadata.count || 1,
                               references: savedImageMetadata.references,
                           }
